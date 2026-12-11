@@ -148,10 +148,8 @@
   </div>
 
   <script>
-    // 部署完後端 Apps Script 後，請將下方的網址換成你自己的 /exec 網址
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzSOEKFDD6h-eKSk6X8yoDWJVALxsvWkCzmIdQp4ou85PwfEEEbPN-CkRP-cLyNxL7qbQ/exec";
 
-    // 若尚未設定 SCRIPT_URL，會顯示以下範例品項供預覽畫面
     const SAMPLE_ITEMS = [
       { code: "BEAR", name: "忠孝小熊（範例）", price: 250, desc: "校徽紀念小熊玩偶，約 15 公分（可於備註指定款式）", image: "bear.jpg", maxQty: 10 },
       { code: "PEN", name: "忠孝紀念筆（範例）", price: 80, desc: "忠孝國小家長會質感金屬原子筆", image: "pen.jpg", maxQty: 20 }
@@ -168,7 +166,6 @@
       return SCRIPT_URL && SCRIPT_URL.startsWith("https://script.google.com/");
     }
 
-    // 處理頂部家長會卡通圖載入失敗時的顯示
     const bannerImg = document.getElementById("bannerImg");
     bannerImg.addEventListener("error", () => {
       bannerImg.classList.add("hidden");
