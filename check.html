@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>忠孝小物｜查詢與修改訂單</title>
+<style>
+:root{--green:#126b53;--dark:#183c34;--muted:#61756d;--line:#dbe4df;--bg:#f3f6f3;--amber:#8b5a13;--red:#a22f36}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--dark);font-family:Arial,"Noto Sans TC",sans-serif;font-size:15px;line-height:1.6}
+button,input,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:white;padding:10px 16px;color:var(--dark);font-weight:600}
+button:hover{background:#eef5ef}
+button:disabled{cursor:not-allowed;opacity:.5}
+button.primary{background:var(--green);color:white;border-color:var(--green)}
+input,textarea{width:100%;border:1px solid #b9cbc0;border-radius:7px;padding:10px 11px;background:white;color:#183c34;min-height:42px}
+input:disabled,textarea:disabled{background:#eef1ee}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.shell{max-width:860px;margin:auto;padding:28px 18px 60px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+.eyebrow{font-size:11px;letter-spacing:2px;color:var(--green);font-weight:700}
+h1{font-size:26px;margin:4px 0}
+h2{font-size:18px;margin:0 0 14px}
+.badge{display:inline-block;border-radius:30px;padding:5px 12px;background:#e4eee7;color:var(--green);font-size:12px;font-weight:700}
+.badge.closed{background:#f4e7d1;color:var(--amber)}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+.searchrow{display:flex;gap:10px;margin-top:10px}
+.searchrow input{flex:1}
+.notice{border-radius:8px;padding:12px 15px;background:#edf5ef;color:#215c46;margin:12px 0;white-space:pre-wrap}
+.notice.warn{background:#fff4df;color:#7a551e}
+.notice.error{background:#fcecef;color:var(--red)}
+[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.item-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f8faf7;margin-bottom:8px}
+.item-row input{width:90px;text-align:center}
+.result{display:block;text-align:left;width:100%;padding:14px;margin-top:10px;font-weight:400}
+.result strong{display:block;font-size:15px}
+.result small{display:block;margin-top:4px;color:var(--muted)}
+.totals{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:10px;background:#f6faf6;margin:14px 0}
+.totals div{padding:12px 16px;border-right:1px solid var(--line)}
+.totals div:last-child{border:0}
+.totals small{display:block;color:var(--muted)}
+.totals strong{font-size:22px;color:var(--green)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.busybar{position:sticky;top:0;z-index:5;background:#183c34;color:white;padding:10px;text-align:center}
+.backlink{font-size:13px;color:var(--green);text-decoration:none;font-weight:600}
+.backlink:hover{text-decoration:underline}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.searchrow{flex-direction:column}}
+</style>
+</head>
+<body>
+<div id="busybar" class="busybar" hidden>處理中，請勿關閉頁面…</div>
+<main class="shell">
+  <header class="top">
+    <div>
+      <div class="eyebrow">ZHONGXIAO · ORDER CHECK</div>
+      <h1>忠孝小物｜查詢與修改訂單</h1>
+      <a class="backlink" href="./index.html">← 返回小物登記首頁</a>
+    </div>
+    <div style="text-align:right">
+      <span id="statusBadge" class="badge closed">正在確認開放狀態</span>
+    </div>
+  </header>
+
+  <div id="globalMsg" class="notice" hidden></div>
+
+  <section class="card">
+    <h2>查詢您的訂單</h2>
+    <label for="query">請輸入登記時的手機號碼，或訂單編號（如 ZX0001）</label>
+    <form id="searchForm" class="searchrow">
+      <input id="query" placeholder="輸入手機號碼或訂單編號" required maxlength="40">
+      <button class="primary" type="submit">查詢訂單</button>
+    </form>
+    <div id="matches"></div>
+  </section>
+
+  <div id="recordArea" hidden>
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 id="recordSerial" style="margin:0">訂單編號：---</h2>
+          <div id="recordCreated" style="font-size:13px;color:var(--muted)"></div>
+        </div>
+        <span id="payBadge" class="badge">未付款</span>
+      </div>
+      <div id="paidNotice" class="notice warn" hidden>此筆訂單已完成付款。品項數量與金額不可再自行變更；若僅需更正聯絡方式或備註，修改後按儲存即可。</div>
+    </section>
+
+    <form id="editForm">
+      <section class="card">
+        <h2>聯絡資料與訂購明細</h2>
+        <div class="grid">
+          <div><label for="parentName">家長姓名 *</label><input id="parentName" required></div>
+          <div><label for="parentPhone">聯絡電話 *</label><input id="parentPhone" required></div>
+          <div><label for="studentClass">學生班級 *</label><input id="studentClass" required></div>
+          <div><label for="studentName">學生姓名 *</label><input id="studentName" required></div>
+          <div style="grid-column:1/-1"><label for="parentEmail">電子信箱 *</label><input id="parentEmail" type="email" required></div>
+        </div>
+
+        <h3 style="margin:18px 0 10px;font-size:15px">選購品項數量</h3>
+        <div id="itemsEditor"></div>
+
+        <div class="totals" id="totals"></div>
+
+        <div><label for="notes">備註（款式偏好、已匯款末五碼等）</label><textarea id="notes" rows="2"></textarea></div>
+        <div class="actions">
+          <button id="saveBtn" class="primary" type="submit">確認儲存修改</button>
+          <button id="reloadBtn" type="button">重新載入</button>
+        </div>
+        <p id="dirtyText" style="font-size:13px;color:var(--muted)"></p>
+      </section>
+    </form>
+  </div>
+</main>
+
+<script>
+"use strict";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzSOEKFDD6h-eKSk6X8yoDWJVALxsvWkCzmIdQp4ou85PwfEEEbPN-CkRP-cLyNxL7qbQ/exec";
+const $ = id => document.getElementById(id);
+let current = null, catalog = [], dirty = false, busy = false, canEdit = false;
+
+async function api(action, data = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ ...data, action, origin: location.origin }),
+      signal: controller.signal
+    });
+    const json = await res.json();
+    if (!json || json.result !== "success") throw new Error((json && json.message) || "系統發生錯誤");
+    return json;
+  } catch (err) {
+    if (err.name === "AbortError") throw new Error("連線逾時，請稍後重試。");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function message(text, type = "") {
+  const el = $("globalMsg");
+  el.textContent = text;
+  el.className = "notice " + type;
+  el.hidden = !text;
+}
+
+function setBusy(v) {
+  busy = v;
+  $("busybar").hidden = !v;
+  document.querySelectorAll("main button, main input, main textarea").forEach(el => el.disabled = v);
+  if (!v) syncLocks();
+}
+
+async function run(task) {
+  if (busy) return;
+  setBusy(true);
+  message("");
+  try { await task(); } catch (e) { message(e.message || String(e), "error"); } finally { setBusy(false); }
+}
+
+function syncLocks() {
+  if (busy) return;
+  const paid = !!(current && current.paid);
+  document.querySelectorAll("#editForm input, #editForm textarea, #editForm button").forEach(el => el.disabled = !canEdit);
+  document.querySelectorAll(".qty-edit").forEach(el => el.disabled = !canEdit || paid);
+}
+
+async function initStatus() {
+  try {
+    const res = await api("status");
+    canEdit = !!(res.shopOpen || res.open);
+    catalog = res.items || [];
+    $("statusBadge").textContent = canEdit ? "查詢與修改開放中" : "目前已截止修改";
+    $("statusBadge").classList.toggle("closed", !canEdit);
+    if (!canEdit) message("目前非登記或開放修改期間，僅供通知參考。", "warn");
+  } catch (e) {
+    $("statusBadge").textContent = "無法連線";
+    message(e.message || String(e), "error");
+  }
+}
+
+function updateTotals() {
+  if (!current) return;
+  let count = 0, amount = 0;
+  document.querySelectorAll(".qty-edit").forEach(input => {
+    const q = Math.max(0, parseInt(input.value || "0", 10) || 0);
+    count += q;
+    amount += q * Number(input.dataset.price);
+  });
+  $("totals").innerHTML = `<div><small>總件數</small><strong>${count} 件</strong></div><div><small>應付金額</small><strong>NT$ ${amount.toLocaleString()}</strong></div>`;
+}
+
+function renderOrder(r) {
+  current = r;
+  dirty = false;
+  $("recordArea").hidden = false;
+  $("recordSerial").textContent = "訂單編號：" + r.serial;
+  $("recordCreated").textContent = "登記時間：" + r.createdAt;
+  $("payBadge").textContent = r.paid ? "已付款" : "未付款";
+  $("paidNotice").hidden = !r.paid;
+  $("parentName").value = r.data.parentName;
+  $("parentPhone").value = r.data.parentPhone;
+  $("studentClass").value = r.data.studentClass;
+  $("studentName").value = r.data.studentName;
+  $("parentEmail").value = r.data.parentEmail;
+  $("notes").value = r.data.notes || "";
+
+  const editor = $("itemsEditor");
+  editor.replaceChildren();
+  const orderMap = new Map(r.data.items.map(i => [i.code, i]));
+  const merged = catalog.filter(c => c.active);
+  r.data.items.forEach(old => { if (!merged.some(c => c.code === old.code)) merged.push(old); });
+
+  merged.forEach(item => {
+    const existing = orderMap.get(item.code);
+    const row = document.createElement("div");
+    row.className = "item-row";
+    const info = document.createElement("div");
+    info.innerHTML = `<strong>${item.name}</strong> <span style="color:var(--muted);font-size:13px">NT$ ${item.price}</span>`;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = item.maxQty || 20;
+    input.className = "qty-edit";
+    input.dataset.code = item.code;
+    input.dataset.price = item.price;
+    input.value = existing ? existing.qty : 0;
+    input.addEventListener("input", () => {
+      dirty = true;
+      $("dirtyText").textContent = "有尚未儲存的修改，請記得按「確認儲存修改」。";
+      updateTotals();
+    });
+    row.append(info, input);
+    editor.appendChild(row);
+  });
+
+  $("dirtyText").textContent = "";
+  updateTotals();
+  syncLocks();
+}
+
+$("editForm").addEventListener("input", e => {
+  if (e.target.classList.contains("qty-edit")) return;
+  dirty = true;
+  $("dirtyText").textContent = "有尚未儲存的修改，請記得按「確認儲存修改」。";
+});
+
+$("searchForm").onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    current = null;
+    $("recordArea").hidden = true;
+    $("matches").replaceChildren();
+    const res = await api("query", { query: $("query").value.trim() });
+    if (!res.matches.length) {
+      message("查無符合的訂單，請確認手機號碼或訂單編號是否正確。", "warn");
+      return;
+    }
+    res.matches.forEach(m => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "result";
+      btn.innerHTML = `<strong>${m.serial}｜${m.parentName}（${m.studentLabel}）· ${m.paid ? "已付款" : "未付款"}</strong><small>${m.summary}｜NT$ ${m.totalAmount.toLocaleString()}</small>`;
+      btn.onclick = () => run(async () => {
+        const res = await api("get", { recordId: m.recordId });
+        renderOrder(res.record);
+      });
+      $("matches").appendChild(btn);
+    });
+  });
+};
+
+$("reloadBtn").onclick = () => run(async () => {
+  const res = await api("get", { recordId: current.recordId });
+  renderOrder(res.record);
+});
+
+$("editForm").onsubmit = e => {
+  e.preventDefault();
+  const items = [...document.querySelectorAll(".qty-edit")].map(i => ({ code: i.dataset.code, qty: Number(i.value || 0) })).filter(i => i.qty > 0);
+  if (!items.length) { message("至少需選購 1 件小物。", "error"); return; }
+  run(async () => {
+    const res = await api("save", {
+      recordId: current.recordId,
+      version: current.version,
+      source: "家長自助修改",
+      data: {
+        parentName: $("parentName").value.trim(),
+        parentPhone: $("parentPhone").value.trim(),
+        studentClass: $("studentClass").value.trim(),
+        studentName: $("studentName").value.trim(),
+        parentEmail: $("parentEmail").value.trim(),
+        notes: $("notes").value.trim(),
+        items
+      }
+    });
+    renderOrder(res.record);
+    message("您的訂單修改已成功儲存！");
+  });
+};
+
+initStatus();
+</script>
+</body>
+</html>
